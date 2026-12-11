@@ -1,0 +1,21 @@
+{
+  "_note": "Typical Indian hospital OPD hours, assumed for the prototype (not any real hospital's timetable). days: 0=Sun 1=Mon ... 6=Sat. sessions: [open, close] in 24-hour HH:MM, sorted; two pairs = a break. \"always\": true = 24x7. Rooms not listed show no timing. Edit to match the real hospital.",
+  "timezone": "Asia/Kolkata",
+  "rooms": {
+    "REC_DESK": { "days": [1,2,3,4,5,6], "sessions": [["08:00","12:30"],["14:00","16:00"]] },
+    "G101": { "days": [1,2,3,4,5,6], "sessions": [["09:00","13:00"],["14:00","16:00"]] },
+    "G102": { "days": [1,2,3,4,5,6], "sessions": [["09:00","13:00"],["14:00","16:00"]] },
+    "G103": { "days": [1,3,5],       "sessions": [["09:00","13:00"],["14:00","16:00"]] },
+    "G104": { "days": [1,2,3,4,5,6], "sessions": [["09:00","13:00"],["14:00","16:00"]] },
+    "G105": { "days": [1,2,3,4,5,6], "sessions": [["09:00","13:00"],["14:00","17:00"]] },
+    "G106": { "days": [2,4,6],       "sessions": [["09:00","13:00"]] },
+    "G107": { "days": [1,2,3,4,5,6], "sessions": [["09:00","13:00"],["14:00","16:00"]] },
+    "G108": { "days": [1,2,3,4,5,6], "sessions": [["09:00","13:00"],["14:00","16:00"]] },
+    "D101": { "days": [1,2,3,4,5,6], "sessions": [["07:30","16:00"]] },
+    "D102": { "days": [1,2,3,4,5,6], "sessions": [["08:00","16:00"]] },
+    "D103": { "days": [1,2,3,4,5,6], "sessions": [["09:00","14:00"]] },
+    "D104": { "days": [1,2,3,4,5,6], "sessions": [["07:30","11:30"]] },
+    "S101": { "days": [0,1,2,3,4,5,6], "sessions": [["08:00","21:00"]] },
+    "E101": { "always": true }
+  }
+}

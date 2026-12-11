@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Hospital — Your way</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314253B'/%3E%3Cpath d='M16 7v18M7 16h18' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="src/site.css"><link rel="stylesheet" href="src/guide.css"></head>
+<body>
+<header class="top"><b id="hello">Welcome</b><a href="index.html">Edit details</a><button class="btn red" id="sos" type="button">Emergency</button></header>
+<div class="wrap">
+  <section class="card next wide" aria-live="polite">
+    <div class="stepper" id="stepper"></div><h1 id="title">Loading…</h1>
+    <div class="meta" id="meta"></div><ol class="stops" id="stops"></ol>
+  </section>
+  <section class="card map" aria-label="Map of your route"><svg id="map" role="img" aria-label="Floor plan with your route highlighted"></svg></section>
+  <section class="card">
+    <div id="alert" class="alert" hidden></div>
+    <div id="risk" class="risk" hidden></div>
+    <h2 style="margin-top:0">Directions</h2><ol class="steps" id="steps"></ol>
+    <div class="voice" id="voice" hidden>
+      <b>Voice guidance</b>
+      <div class="vrow">
+        <button class="btn" id="vStart" type="button">Read directions aloud</button>
+        <button class="btn ghost" id="vPrev" type="button" hidden>Back</button>
+        <button class="btn ghost" id="vRepeat" type="button" hidden>Repeat</button>
+        <button class="btn ghost" id="vNext" type="button" hidden>Next step</button>
+        <button class="btn ghost" id="vMic" type="button" hidden>Voice commands: off</button>
+      </div>
+      <p class="note" id="vStatus" aria-live="polite"></p>
+    </div>
+    <div class="actions" style="margin-top:14px">
+      <button class="btn" id="arrived" type="button">I have arrived</button>
+      <button class="btn ghost" id="back" type="button" hidden>Previous stop</button>
+    </div>
+    <details><summary>Not at the main entrance?</summary>
+      <label class="field"><span>Where are you now?</span><select id="start"></select></label>
+      <label class="check"><input type="checkbox" id="quiet"> Prefer a quieter, lower-exposure route</label>
+    </details>
+  </section>
+  <section class="card wide" id="referral" hidden>
+    <h2 style="margin-top:0">Did the doctor refer you somewhere?</h2>
+    <p class="note">Pick where to go next. We will guide you from your current room.</p>
+    <b>Tests and scans</b><div class="chips" id="tests"></div>
+    <b>Another specialist (secondary referral)</b><div class="chips" id="specs"></div>
+    <b>After your visit</b><div class="chips" id="after"></div>
+    <button class="btn ghost" id="done" type="button">I am finished, thank you</button>
+  </section>
+  <p class="note wide">Prototype: walking distances and times are estimates from the floor-plan scale, not surveyed. Please follow hospital signage and staff instructions if they differ.</p>
+</div>
+<script type="module" src="src/guide.js"></script></body></html>

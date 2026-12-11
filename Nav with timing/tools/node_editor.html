@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hospital Graph Node & Edge Editor</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #0f172a; background: #f1f5f9; }
+    body { margin: 0; display: grid; grid-template-columns: 320px 1fr; height: 100vh; overflow: hidden; }
+    aside { background: #fff; border-right: 1px solid #cbd5e1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    h1 { font-size: 15px; margin: 0; color: #0f294a; }
+    .sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    button { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; cursor: pointer; font-size: 12px; font-weight: 600; }
+    button.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    button.primary { background: #0f766e; color: #fff; border-color: #0f766e; }
+    .panel { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; background: #f8fafc; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+    label { display: flex; flex-direction: column; gap: 3px; font-weight: 600; color: #334155; }
+    input, select { padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-direction: row; font-weight: 500; }
+    main { position: relative; overflow: auto; display: grid; place-items: center; padding: 16px; background: #1e293b; }
+    .stage { position: relative; width: 1024px; height: 682px; background: #fff; box-shadow: 0 20px 40px rgba(0,0,0,.4); }
+    .stage img { position: absolute; inset: 0; width: 1024px; height: 682px; pointer-events: none; user-select: none; }
+    .stage svg { position: absolute; inset: 0; width: 1024px; height: 682px; }
+    .node-circle { cursor: grab; stroke: #fff; stroke-width: 1.5; }
+    .node-circle.selected { stroke: #facc15; stroke-width: 3; }
+    .edge-line { stroke-width: 3; cursor: pointer; opacity: 0.75; }
+    .edge-line.selected { stroke-width: 5; opacity: 1; }
+    .hint { font-size: 11px; color: #475569; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div>
+      <h1>Node & Edge Graph Editor</h1>
+      <div class="sub">Schema: spec.md §14 | 1024×682 px (15 m ≈ 96 px)</div>
+    </div>
+
+    <div class="toolbar">
+      <button id="modeSelect" class="active" onclick="setMode('select')">Select / Drag</button>
+      <button id="modeAddNode" onclick="setMode('addNode')">+ Add Node</button>
+      <button id="modeAddEdge" onclick="setMode('addEdge')">+ Connect Edge</button>
+      <button id="btnLoadDefault" onclick="loadProjectGraph()">Load graph.json</button>
+    </div>
+
+    <div class="toolbar">
+      <button class="primary" onclick="exportGraph()">Export JSON</button>
+      <label style="cursor:pointer;display:block;">
+        <span style="display:block;text-align:center;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;">Import JSON</span>
+        <input type="file" accept=".json" style="display:none" onchange="importGraph(event)" />
+      </label>
+    </div>
+
+    <div id="selectionPanel" class="panel">
+      <strong>Inspector</strong>
+      <div class="hint">Click any node or edge to inspect/edit. In <em>Add Node</em> mode, click anywhere on the floorplan. In <em>Connect Edge</em> mode, click two nodes in sequence.</div>
+    </div>
+
+    <div class="panel">
+      <strong>Graph Stats</strong>
+      <div id="stats" class="hint">Loading...</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="stage">
+      <img src="../assets/floorplan.jpg" alt="Hospital Floorplan" />
+      <svg id="svg" viewBox="0 0 1024 682"></svg>
+    </div>
+  </main>
+
+  <script>
+    const METERS_PER_PX = 15 / 96;
+    let graph = { hospital_id: 'HOSPITAL_DEMO_001', units: 'meters', illustrative_data: true, nodes: [], edges: [], rooms: [] };
+    let mode = 'select';
+    let selected = null; // { kind: 'node'|'edge', id }
+    let edgeStartNode = null;
+    let draggingNodeId = null;
+
+    const svg = document.getElementById('svg');
+    const panel = document.getElementById('selectionPanel');
+    const statsEl = document.getElementById('stats');
+
+    function setMode(m) {
+      mode = m;
+      edgeStartNode = null;
+      document.querySelectorAll('.toolbar button').forEach(b => b.classList.remove('active'));
+      if (m === 'select') document.getElementById('modeSelect').classList.add('active');
+      if (m === 'addNode') document.getElementById('modeAddNode').classList.add('active');
+      if (m === 'addEdge') document.getElementById('modeAddEdge').classList.add('active');
+      render();
+    }
+
+    async function loadProjectGraph() {
+      try {
+        const res = await fetch('../data/graph.json');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        graph = await res.json();
+        selected = null;
+        render();
+      } catch (err) {
+        alert('Could not fetch ../data/graph.json directly (open via local server or use Import JSON): ' + err.message);
+      }
+    }
+
+    function importGraph(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        graph = JSON.parse(reader.result);
+        selected = null;
+        render();
+      };
+      reader.readAsText(file);
+    }
+
+    function exportGraph() {
+      const blob = new Blob([JSON.stringify(graph, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'graph.json';
+      a.click();
+    }
+
+    function svgCoords(evt) {
+      const rect = svg.getBoundingClientRect();
+      return {
+        x: Math.round((evt.clientX - rect.left) * (1024 / rect.width)),
+        y: Math.round((evt.clientY - rect.top) * (682 / rect.height))
+      };
+    }
+
+    svg.addEventListener('mousedown', (evt) => {
+      if (mode === 'addNode' && evt.target === svg) {
+        const { x, y } = svgCoords(evt);
+        const id = 'N_CUSTOM_' + (graph.nodes.length + 1);
+        graph.nodes.push({ id, name: 'New Node', type: 'corridor', x, y, mapping_status: 'proposed' });
+        selected = { kind: 'node', id };
+        render();
+      }
+    });
+
+    svg.addEventListener('mousemove', (evt) => {
+      if (!draggingNodeId || mode !== 'select') return;
+      const { x, y } = svgCoords(evt);
+      const node = graph.nodes.find(n => n.id === draggingNodeId);
+      if (node) {
+        node.x = x;
+        node.y = y;
+        recomputeEdgeDistancesFor(node.id);
+        render();
+      }
+    });
+
+    window.addEventListener('mouseup', () => { draggingNodeId = null; });
+
+    function recomputeEdgeDistancesFor(nodeId) {
+      const map = Object.fromEntries(graph.nodes.map(n => [n.id, n]));
+      for (const e of graph.edges) {
+        if (e.from === nodeId || e.to === nodeId) {
+          const a = map[e.from], b = map[e.to];
+          if (a && b) e.distance_m = Math.max(0.5, Math.round(Math.hypot(b.x - a.x, b.y - a.y) * METERS_PER_PX * 10) / 10);
+        }
+      }
+    }
+
+    function render() {
+      const nodeMap = Object.fromEntries(graph.nodes.map(n => [n.id, n]));
+      svg.innerHTML = '';
+
+      for (const e of graph.edges) {
+        const a = nodeMap[e.from], b = nodeMap[e.to];
+        if (!a || !b) continue;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+        line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+        const color = e.emergency_only ? '#dc2626' : (e.restricted ? '#7c3aed' : (e.infection_risk > 0.4 ? '#ea580c' : '#0284c7'));
+        line.setAttribute('stroke', color);
+        line.setAttribute('class', 'edge-line' + (selected?.kind === 'edge' && selected.id === e.id ? ' selected' : ''));
+        line.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          selected = { kind: 'edge', id: e.id };
+          render();
+        });
+        svg.appendChild(line);
+      }
+
+      for (const n of graph.nodes) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', n.x); c.setAttribute('cy', n.y);
+        c.setAttribute('r', /^N00[1-7]$/.test(n.id) ? 7 : 4.5);
+        const fill = n.id === edgeStartNode ? '#eab308' : (/^N00[1-7]$/.test(n.id) ? '#0f172a' : (n.type === 'doorway' ? '#2563eb' : '#16a34a'));
+        c.setAttribute('fill', fill);
+        c.setAttribute('class', 'node-circle' + (selected?.kind === 'node' && selected.id === n.id ? ' selected' : ''));
+        c.addEventListener('mousedown', (ev) => {
+          ev.stopPropagation();
+          if (mode === 'select') {
+            draggingNodeId = n.id;
+            selected = { kind: 'node', id: n.id };
+            render();
+          } else if (mode === 'addEdge') {
+            if (!edgeStartNode) {
+              edgeStartNode = n.id;
+              render();
+            } else if (edgeStartNode !== n.id) {
+              const a = nodeMap[edgeStartNode], b = n;
+              const dist = Math.max(0.5, Math.round(Math.hypot(b.x - a.x, b.y - a.y) * METERS_PER_PX * 10) / 10);
+              const newId = 'E' + String(graph.edges.length + 1).padStart(3, '0');
+              graph.edges.push({
+                id: newId, from: edgeStartNode, to: n.id, distance_m: dist,
+                accessible: true, public_access: true, restricted: false,
+                infection_risk: 0.08, risk_updated_at: new Date().toISOString()
+              });
+              selected = { kind: 'edge', id: newId };
+              edgeStartNode = null;
+              render();
+            }
+          }
+        });
+        g.appendChild(c);
+        svg.appendChild(g);
+      }
+
+      statsEl.innerHTML = `Nodes: <b>${graph.nodes.length}</b> | Edges: <b>${graph.edges.length}</b> | Rooms: <b>${graph.rooms.length}</b>`;
+      renderInspector();
+    }
+
+    function renderInspector() {
+      if (!selected) {
+        panel.innerHTML = '<strong>Inspector</strong><div class="hint">Click a node or edge on the map to inspect or edit it.</div>';
+        return;
+      }
+      if (selected.kind === 'node') {
+        const n = graph.nodes.find(x => x.id === selected.id);
+        if (!n) return;
+        panel.innerHTML = `
+          <strong>Node: ${n.id}</strong>
+          <label>Name <input value="${n.name}" onchange="updateNode('${n.id}','name',this.value)" /></label>
+          <label>Type
+            <select onchange="updateNode('${n.id}','type',this.value)">
+              ${['entrance','emergency_entrance','exit','intersection','corridor','doorway','public_area'].map(t => `<option ${n.type===t?'selected':''}>${t}</option>`).join('')}
+            </select>
+          </label>
+          <label>Status
+            <select onchange="updateNode('${n.id}','mapping_status',this.value)">
+              ${['confirmed','proposed','unverified','unmapped'].map(s => `<option ${n.mapping_status===s?'selected':''}>${s}</option>`).join('')}
+            </select>
+          </label>
+          <div class="hint">Coordinates: (${n.x}, ${n.y}) px</div>
+          <button onclick="deleteNode('${n.id}')" style="color:#b91c1c;">Delete Node</button>
+        `;
+      } else {
+        const e = graph.edges.find(x => x.id === selected.id);
+        if (!e) return;
+        panel.innerHTML = `
+          <strong>Edge: ${e.id} (${e.from} ↔ ${e.to})</strong>
+          <label>Distance (m, illustrative) <input type="number" step="0.1" value="${e.distance_m}" onchange="updateEdge('${e.id}','distance_m',parseFloat(this.value))" /></label>
+          <label>Infection Risk (0–1): <b>${e.infection_risk}</b> <input type="range" min="0" max="1" step="0.01" value="${e.infection_risk}" oninput="updateEdge('${e.id}','infection_risk',parseFloat(this.value))" /></label>
+          <label class="row"><input type="checkbox" ${e.public_access?'checked':''} onchange="updateEdge('${e.id}','public_access',this.checked)" /> Public Access</label>
+          <label class="row"><input type="checkbox" ${e.restricted?'checked':''} onchange="updateEdge('${e.id}','restricted',this.checked)" /> Restricted / Staff Only</label>
+          <label class="row"><input type="checkbox" ${e.emergency_only?'checked':''} onchange="updateEdge('${e.id}','emergency_only',this.checked)" /> Emergency Only</label>
+          <label class="row"><input type="checkbox" ${e.accessible?'checked':''} onchange="updateEdge('${e.id}','accessible',this.checked)" /> Accessible</label>
+          <button onclick="deleteEdge('${e.id}')" style="color:#b91c1c;">Delete Edge</button>
+        `;
+      }
+    }
+
+    window.updateNode = (id, k, v) => { const n = graph.nodes.find(x => x.id === id); if (n) { n[k] = v; render(); } };
+    window.updateEdge = (id, k, v) => { const e = graph.edges.find(x => x.id === id); if (e) { e[k] = v; render(); } };
+    window.deleteNode = (id) => {
+      graph.nodes = graph.nodes.filter(n => n.id !== id);
+      graph.edges = graph.edges.filter(e => e.from !== id && e.to !== id);
+      selected = null; render();
+    };
+    window.deleteEdge = (id) => {
+      graph.edges = graph.edges.filter(e => e.id !== id);
+      selected = null; render();
+    };
+
+    loadProjectGraph();
+  </script>
+</body>
+</html>
